@@ -1603,9 +1603,13 @@ def architrave(side, a, b, h, col=WHITE, w=0.09, n=0.0):
 
 def doorway_back(side, a, b, view, h=DOOR_H, col=WHITE):
     """An open doorway in a back wall onto another room or outside: `view` is
-    the layer behind it (exterior_layer), shown with no glass."""
+    the layer behind it (exterior_layer), shown with no glass. The frame is
+    the same painted white architrave used on far walls in the opposite view,
+    so it still reads on a cream wall."""
     show_through(view, [wall_pt(side, a, 0), wall_pt(side, b, 0), wall_pt(side, b, h), wall_pt(side, a, h)], tint_a=0)
-    architrave(side, a, b, h, col)
+    W = lambda u, z, n=0.0: wall_pt(side, u, z, n)
+    for c, pts in door_architrave_polys(W, a, b, col, wall_k(side), n=0.01):
+        poly(pts, c)
 
 
 def opening_polygon(side, a, b, h=DOOR_H):

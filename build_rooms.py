@@ -213,7 +213,7 @@ def build_all(quiet=False):
 
 
 # Bump when saved room images must be rebuilt (opposite view added).
-CACHE_REV = "44"
+CACHE_REV = "45"
 
 
 def cache_ok():

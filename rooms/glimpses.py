@@ -82,14 +82,17 @@ def kitchen_zone(x0, y0, x1, y1):
     hc.box(14.5, 6.85, 16.35, 8.3, 90, 96, (58, 60, 66))
 
 
-def hall_zone(east_wall=True):
+def hall_zone(east_wall=True, west_wall=True):
     """Dark boards, lilac walls, the runner and the stair, in hall tiles.
-    east_wall is the one the sitting room looks through, so that view skips it."""
+    east_wall is the one the sitting room looks through, so that view skips it;
+    west_wall is skipped when the Drawing Room looks through that side."""
     _floor("dark", 0, 0, 3.2, 8.05, seed=14)
     import paint
     paint.stamp(paint.rug(1.2, 7.3, "hall", 4), 1.72, 0.45, 2.92, 7.75, 0.6)
     if east_wall:
         _wall_x(0, 0, 8.05, LILAC)
+    if west_wall:
+        _wall_x(3.2, 0, 8.05, LILAC)
     _wall_y(0, 0, 3.2, LILAC)
     # front door, shut, on the south wall (the end you see from the snug)
     cream = (244, 242, 236)
@@ -212,7 +215,7 @@ def kitchen_from_drawing():
 hall_from_kitchen = _open(KITCHEN_VIEW, HALL, hall_zone)
 hall_from_dining = _open(KD, HALL, hall_zone)
 hall_from_sitting = _open(SITTING, HALL, lambda: hall_zone(east_wall=False))
-hall_from_drawing = _open(DRAWING, HALL, hall_zone)
+hall_from_drawing = _open(DRAWING, HALL, lambda: hall_zone(west_wall=False))
 sitting_from_hall = _open(HALL, SITTING, sitting_zone)
 drawing_from_hall = _open(HALL, DRAWING, lambda: drawing_zone(east_wall=False))
 drawing_from_kitchen = _open(KITCHEN_VIEW, DRAWING, drawing_zone)
@@ -336,7 +339,7 @@ def archie_zone():
 
 
 archie_from_corridor = _open(CORRIDOR, ARCHIE, archie_zone)
-corridor_from_archie = _open(ARCHIE, CORRIDOR, corridor_zone)
+corridor_from_archie = _open(ARCHIE, CORRIDOR, lambda: corridor_zone(north_wall=False))
 
 holly_from_bathroom = _open(BATH, HOLLY, holly_zone)
 holly_from_landing = _open(LANDING, HOLLY, holly_zone)
