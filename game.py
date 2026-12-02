@@ -179,6 +179,12 @@ class Game:
         self.frame = self._layers[0]
         self._labels = {}
         self._hint = self._make_hint()
+        # hooks for a sub-game on top of the walk (Hide the Spoon, spoon.py)
+        self.props = []              # extra things on the floor: .room .x .y .visible(game, view) .draw(game, surf, view)
+        self.overlay = None          # called with the finished frame, after the room label and hint
+        self.camera = None           # a view shown instead of the player's (the player isn't drawn)
+        self.show_label = True
+        self.show_hint = True
 
     # ---------------------------------------------------------------- input
     def read_input(self):
@@ -360,18 +366,22 @@ class Game:
         """One room onto a 24-bit surface: background, Archie, ghost walls."""
         m = self.views[self.vid(view)]
         target.blit(m["bg"], (0, 0))
+        # far to near: x + y grows towards the camera (shrinks when flipped)
+        sign = -1 if m.get("flip") else 1
+        actors = []
         if player:
-            # far to near: x + y grows towards the camera (shrinks when flipped)
-            sign = -1 if m.get("flip") else 1
-            actors = [(sign * (self.x - view[1] + self.y), self.draw_archie)]
+            actors.append((sign * (self.x - view[1] + self.y), self.draw_archie))
             if self.dog_visible(view):
                 actors.append((sign * (self.dog.x - view[1] + self.dog.y), self.draw_dog))
             if self.npc_visible(view):
                 actors.append((sign * (self.npc.x - view[1] + self.npc.y), self.draw_npc))
             if self.cat_visible(view):
                 actors.append((sign * (self.cat.x - view[1] + self.cat.y), self.draw_cat))
-            for _, fn in sorted(actors, key=lambda a: a[0]):
-                fn(target, view)
+        for p in getattr(self, "props", ()):
+            if p.visible(self, view):
+                actors.append((sign * (p.x - view[1] + p.y) - 0.01, lambda s, v, p=p: p.draw(self, s, v)))
+        for _, fn in sorted(actors, key=lambda a: a[0]):
+            fn(target, view)
         self._blit_fg(target, view)
 
     def dog_visible(self, view):
@@ -485,12 +495,16 @@ class Game:
         surf.blit(self._occlude(img, body, view, (c.x, c.y), thr), body)
 
     def _hud_on(self, target):
-        name = house.label(self.room, self.view)
-        way = "Looking South" if self.flipped else "Looking North"
-        label = self._make_label(name + " - " + way)
-        target.blit(label, (16, 14))
-        hint_at = (WIN_W - self._hint.get_width() - 16, WIN_H - self._hint.get_height() - 14)
-        target.blit(self._hint, hint_at)
+        if getattr(self, "show_label", True):
+            name = house.label(self.room, self.view)
+            way = "Looking South" if self.flipped else "Looking North"
+            label = self._make_label(name + " - " + way)
+            target.blit(label, (16, 14))
+        if getattr(self, "show_hint", True):
+            hint_at = (WIN_W - self._hint.get_width() - 16, WIN_H - self._hint.get_height() - 14)
+            target.blit(self._hint, hint_at)
+        if getattr(self, "overlay", None):
+            self.overlay(target)
 
     def _flip(self):
         """Opaque copy of the finished frame. Never a per-pixel-alpha blit."""
@@ -543,6 +557,8 @@ class Game:
             snap.set_alpha(int(255 * (1 - t)))
             self.frame.blit(snap, (0, 0))
             snap.set_alpha(None)
+        elif getattr(self, "camera", None) is not None:
+            self._paint_view(self.frame, self.camera, player=False)
         else:
             self._paint_view(self.frame, self.view)
         self._flip()

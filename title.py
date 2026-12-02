@@ -24,6 +24,8 @@ CREAM = (250, 242, 222)
 GOLD = (214, 172, 96)
 INK = (22, 18, 24)
 CHOICES = ("archie", "holly")                     # left to right, as on the lawn
+GAMES = ("explore", "spoon")                      # Up / Down: what to play
+GAME_NAMES = {"explore": "Explore the House", "spoon": "Hide the Spoon"}
 NAMES = {"archie": "Archie", "holly": "Holly"}
 FEET = {"archie": (186, 640), "holly": (288, 640)}   # where they stand on the lawn
 
@@ -119,9 +121,10 @@ class TitleScreen:
         shadow_text(s, self.f_small, MADE, (24, 720 - 14), col=(240, 232, 214), off=2, anchor="bottomleft")
         return s
 
-    def draw(self, surf, t, start_label="A", quit_label="Back", build=None, choice="archie"):
+    def draw(self, surf, t, start_label="A", quit_label="Back", build=None, choice="archie", game="explore"):
         """build: (done, total) while the rooms are being built, else None.
-        choice: who you will play, "archie" or "holly"."""
+        choice: who you will play, "archie" or "holly". game: what to play
+        (GAMES), chosen with Up / Down."""
         if choice not in self._static:
             self._static[choice] = self._compose(choice)
         surf.blit(self._static[choice], (0, 0))
@@ -143,11 +146,28 @@ class TitleScreen:
         prompt = f"Press {start_label} or Enter to Start"
         pw, ph = self.f_prompt.size(prompt)
         cx, cy = 820, 640
+        # what to play: two rows, Up / Down, the chosen one in gold
+        rows = [GAME_NAMES[g] for g in GAMES]
+        rw = max(self.f_name.size(n)[0] for n in rows) + 70
+        rh = 40
+        top = cy - ph // 2 - 52 - rh * len(rows) - 14
+        surf.blit(panel((rw + 20, rh * len(rows) + 16), 140, 14), (cx - rw // 2 - 10, top - 8))
+        for i, g in enumerate(GAMES):
+            r = pygame.Rect(0, 0, rw, rh - 6)
+            r.midtop = (cx, top + i * rh)
+            if g == game:
+                pygame.draw.rect(surf, GOLD, r, border_radius=10)
+                pygame.draw.rect(surf, (120, 90, 40), r, 2, border_radius=10)
+                img = self.f_name.render(GAME_NAMES[g], True, INK)
+            else:
+                img = self.f_name.render(GAME_NAMES[g], True, (214, 204, 186))
+            surf.blit(img, img.get_rect(center=r.center))
         surf.blit(panel((pw + 60, ph + 24), 150, 16), (cx - pw // 2 - 30, cy - ph // 2 - 12))
         glow = 0.55 + 0.45 * math.sin(t * 3.2)
         col = tuple(int(c * (0.7 + 0.3 * glow)) for c in CREAM)
         shadow_text(surf, self.f_prompt, prompt, (cx, cy), col=col, off=2, anchor="center")
-        shadow_text(surf, self.f_small, f"Left / Right to Choose  \u00b7  Playing as {NAMES[choice]}",
+        shadow_text(surf, self.f_small, f"Left / Right: Who  \u00b7  Up / Down: What to Play  \u00b7  "
+                    f"Playing as {NAMES[choice]}",
                     (cx, cy - ph // 2 - 22), col=(240, 232, 214), off=2, anchor="midbottom")
         shadow_text(surf, self.f_small, f"Esc or Hold {quit_label} to Quit", (1280 - 24, 720 - 14),
                     col=(240, 232, 214), off=2, anchor="bottomright")

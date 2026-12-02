@@ -34,6 +34,7 @@ import pygame  # noqa: E402
 
 import pads  # noqa: E402
 import screenfit  # noqa: E402
+import spoon as spoonmod  # noqa: E402
 import title as titlemod  # noqa: E402
 import zenbuild  # noqa: E402
 
@@ -158,7 +159,10 @@ class App:
         self.buildscr = titlemod.BuildScreen(self.title)
         self.mode = "title"
         self.choice = titlemod.CHOICES[0]     # who you play; kept for the session
+        self.game_choice = titlemod.GAMES[0]   # what to play: explore the house or Hide the Spoon
+        self.spoon = None
         self._menu_x = 0                       # pad left / right last frame (to step once per push)
+        self._menu_y = 0
         self.t = 0.0
         self.game = None
         self.build = None
@@ -197,6 +201,11 @@ class App:
         i = titlemod.CHOICES.index(self.choice)
         self.choice = titlemod.CHOICES[max(0, min(len(titlemod.CHOICES) - 1, i + step))]
 
+    def choose_game(self, step):
+        """Up (-1) / down (+1) on the title: explore the house or Hide the Spoon."""
+        i = titlemod.GAMES.index(self.game_choice)
+        self.game_choice = titlemod.GAMES[max(0, min(len(titlemod.GAMES) - 1, i + step))]
+
     def enter_play(self):
         if self.game is None:
             self.game = self.Game(self.surf, player=self.choice)
@@ -205,9 +214,24 @@ class App:
             self.game._hint = self.game._make_hint()
         elif self.game.player != self.choice:
             self.game.set_player(self.choice)       # swap places with the other child
+        if self.game_choice == "spoon":
+            self.spoon = spoonmod.SpoonGame(self.game, backdrop=self.title.bg,
+                                            labels=lambda: self._pad_labels())
+            self.mode = "spoon"
+            return
         self.mode = "play"
 
+    def _pad_labels(self):
+        if not self.pads.connected:
+            return None
+        return {k: self.pads.label(k) for k in ("A", "B", "X", "Y", "START", "BACK")}
+
     def to_title(self):
+        if self.spoon is not None:
+            self.spoon.detach()
+            self.spoon = None
+            if self.game is not None:
+                self.game._hint = self.game._make_hint()
         self.mode = "title"
 
     def quit(self):
@@ -225,6 +249,10 @@ class App:
                 self.choose(-1)
             elif key in (pygame.K_RIGHT, pygame.K_d):
                 self.choose(1)
+            elif key in (pygame.K_UP, pygame.K_w):
+                self.choose_game(-1)
+            elif key in (pygame.K_DOWN, pygame.K_s):
+                self.choose_game(1)
             elif key == pygame.K_ESCAPE:
                 self.quit()
         elif self.mode == "build":
@@ -235,10 +263,18 @@ class App:
                 self.to_title()
             elif key == pygame.K_v:
                 self.game.toggle_view()
+        elif self.mode == "spoon":
+            self.spoon.on_key(key)
+            if self.spoon.exit:
+                self.to_title()
 
     def on_pad(self, button):
         if self.mode == "title" and button in (pads.A, pads.START):
             self.start()
+        elif self.mode == "spoon":
+            self.spoon.on_pad(button)
+            if self.spoon.exit:
+                self.to_title()
         elif self.mode == "play":
             if button in (pads.Y, pads.X):
                 self.game.toggle_view()
@@ -271,13 +307,19 @@ class App:
             for b in sorted(p0.pressed):
                 self.on_pad(b)
             # D-pad or stick left / right on the title: one step per push
-            mx = p0.menu_vector()[0]
+            mx, my = p0.menu_vector()
             if self.mode == "title" and mx and mx != self._menu_x:
                 self.choose(mx)
+            if self.mode == "title" and my and my != self._menu_y:
+                self.choose_game(my)
+            if self.mode == "spoon" and self.spoon.phase == "select" and mx and mx != self._menu_x:
+                self.spoon.choose(mx)
             self._menu_x = mx
+            self._menu_y = my
         a_label, back_label = self.labels()
         if self.mode == "title":
-            self.title.draw(self.surf, self.t, a_label, back_label, self.build_progress(), self.choice)
+            self.title.draw(self.surf, self.t, a_label, back_label, self.build_progress(), self.choice,
+                            self.game_choice)
             self.view.present()
         elif self.mode == "build":
             prog = self.build_progress()
@@ -292,6 +334,9 @@ class App:
         elif self.mode == "play":
             self.game.update(dt, *self.game.read_input())
             self.game.draw()
+        elif self.mode == "spoon":
+            self.spoon.update(dt, *self.game.read_input())
+            self.spoon.draw(self.surf, self.view.present)
 
 
 def parse_args(argv):
@@ -303,6 +348,7 @@ def parse_args(argv):
     p.add_argument("--scene", choices=("title", "build", "play"), default=None, help="headless: draw a scene")
     p.add_argument("--screenshot", default=None, help="headless: save the scene here and exit")
     p.add_argument("--player", choices=titlemod.CHOICES, default=None, help="headless: who is chosen / played")
+    p.add_argument("--spoon", action="store_true", help="start with Hide the Spoon chosen on the title")
     p.add_argument("--sim", type=float, default=0.5, help="headless: seconds to run before the shot")
     return p.parse_args(argv)
 
@@ -330,6 +376,8 @@ def main(Game, argv=None):
     app = App(Game, args, view)
     if args.player:
         app.choice = args.player
+    if args.spoon:
+        app.game_choice = "spoon"
     if args.headless:
         return _scene(app, args)
     clock = pygame.time.Clock()
@@ -358,7 +406,7 @@ def _scene(app, args):
         app.buildscr.draw(app.surf, 1.3, 14, 36, 23, back)
     elif args.scene == "title":
         a, back = app.labels()
-        app.title.draw(app.surf, 0.5, a, back, None, app.choice)
+        app.title.draw(app.surf, 0.5, a, back, None, app.choice, app.game_choice)
     else:
         if zenbuild.needed():
             zenbuild.main([])

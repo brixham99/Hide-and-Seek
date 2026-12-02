@@ -22,7 +22,8 @@ build them yourself with `python3 build_rooms.py`.
 
 ## Controls
 
-The game opens on a title screen: **Enter** (or **A** / **Cross**) starts.
+The game opens on a title screen: **Enter** (or **A** / **Cross**) starts;
+**Up / Down** chooses Explore the House or Hide the Spoon.
 
 | Action | Keyboard | Xbox | PlayStation |
 |--------|----------|------|-------------|
@@ -31,6 +32,38 @@ The game opens on a title screen: **Enter** (or **A** / **Cross**) starts.
 | Look from the other side | V | Y (or X) | Triangle (or Square) |
 | Back to the title | Esc | B (or Start) | Circle (or Options) |
 | Quit | Esc on the title | hold Back for a second | hold Share |
+
+## Hide the Spoon
+
+On the title, **Up / Down** (keys, D-pad or stick) chooses what to play:
+**Explore the House** or **Hide the Spoon** (`python3 game.py --spoon` starts
+with it chosen). Then pick who hides the wooden spoon:
+
+- **The Computer Hides**: a random spot anywhere in the house, upstairs or
+  down, that you can walk to (usually tucked by furniture or a wall).
+- **A Player Hides**: a "Seeker, look away!" screen, then the hider walks
+  the house and drops the spoon (A / Space), then "Hider, look away! Seeker,
+  ready?".
+
+The seeker starts in the Hall with 5 hot or cold checkpoints (X / C). Each
+compares the walking route to the spoon (round the furniture, through the
+doorways and up the stairs, never through a wall) from where you are now
+with where you were 3 seconds ago: Boiling, Hot, Warmer, No Change, Colder
+or Freezing. You can see the spoon once you are close; walk up to it and
+press A / Space to pick it up. After the fifth checkpoint you have 30
+seconds more, then it's game over and the camera shows where it was.
+
+| Action | Keyboard | Xbox | PlayStation |
+|--------|----------|------|-------------|
+| Hot or cold checkpoint | C | X | Square |
+| Pick up the spoon / drop it (hider) | Space or Enter | A | Cross |
+| Look from the other side | V | Y | Triangle |
+| Back to the title | Esc | B | Circle |
+
+Files: `spoon.py` (the sub-game), `route.py` (walking distances through the
+house), `assets/spoon/` (the spoon, painted by `tools/make_spoon.py`).
+Checks: `SDL_VIDEODRIVER=dummy python3 spoon_test.py` (screenshots in
+`shots/spoon/`).
 
 ## Zen Station (Raspberry Pi)
 
